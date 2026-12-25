@@ -1,0 +1,32 @@
+{
+  "name": "vibesmena-mcp",
+  "version": "1.0.0",
+  "description": "Zero-dependency read-only MCP server for Vibesmena's open-source vibe-coding guides, live community stats, and @VibechangeBot partner matching info.",
+  "type": "module",
+  "main": "index.js",
+  "bin": {
+    "vibesmena-mcp": "./index.js"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "test": "node test.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "vibe-coding",
+    "agents-md",
+    "cursor",
+    "claude-code",
+    "vibesmena"
+  ],
+  "homepage": "https://vibesmena.ru/en/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/skarndb/vibesmena-mcp.git"
+  },
+  "license": "MIT"
+}
