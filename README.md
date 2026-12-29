@@ -2,11 +2,11 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js >= 18](https://img.shields.io/badge/Node.js-%3E%3D18-339933)](package.json)
-[![Website](https://img.shields.io/badge/Vibesmena-vibesmena.ru-5420bf)](https://vibesmena.ru/en/)
+[![Website](https://img.shields.io/badge/Vibesmena-vibesmena.ru-5420bf)](https://vibesmena.ru/en/?ref=gh_mcp)
 
-Zero-dependency, read-only **Model Context Protocol (MCP)** stdio server for **[Vibesmena](https://vibesmena.ru/en/)** — giving Claude Code, Cursor, OpenAI Codex, and Claude Desktop direct access to 38 practical vibe-coding guides (clean Markdown mirrors), live anonymized community stats, and `@VibechangeBot` matching details.
+This read-only **Model Context Protocol (MCP)** server lets you search [Vibesmena](https://vibesmena.ru/en/?ref=gh_mcp) from Claude Code, Cursor, OpenAI Codex or Claude Desktop. Read any of 38 Russian guides in Markdown, check community stats or find out how `@VibechangeBot` matches people.
 
-No API keys, no database credentials, no build step.
+The server uses stdio and has no external dependencies. You can run it without an API key or a build step.
 
 ## Tools
 
@@ -51,11 +51,18 @@ cd vibesmena-mcp
 npm test
 ```
 
+## Try a project search
+
+After connecting the server, ask your client to run the following search.
+
+> Use `search_vibesmena_guides` to look for “идеи”. Read `idei-pet-proektov-s-ii` with `get_vibesmena_guide`. Pick one project, split it between two people and suggest a test we can run this evening.
+
+You can also [browse the 12 ideas in Russian](https://vibesmena.ru/guides/idei-pet-proektov-s-ii/?ref=gh_mcp). If you need a Russian-speaking partner, [open @VibechangeBot in Telegram](https://t.me/VibechangeBot?start=gh_mcp). Matching is free. Join the [Vibesmena channel](https://t.me/vibesmena) to publish a profile and meet others.
+
 ## Links
 
-- English overview: https://vibesmena.ru/en/
-- Guides & Markdown mirrors: https://vibesmena.ru/guides/
-- Telegram matching bot: https://t.me/VibechangeBot
+- [English overview](https://vibesmena.ru/en/?ref=gh_mcp)
+- [Guides and Markdown versions](https://vibesmena.ru/guides/?ref=gh_mcp)
 - Companion Agent Skills: https://github.com/skarndb/vibesmena-skills
 - Weekend Starter Template: https://github.com/skarndb/vibesmena-starter
 
