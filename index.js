@@ -3,19 +3,22 @@
  * vibesmena-mcp — Zero-dependency read-only Model Context Protocol (MCP) stdio server
  * for Vibesmena (https://vibesmena.ru/) vibe-coding guides and anonymized community stats.
  */
+import { readFileSync } from "node:fs";
 import readline from "node:readline";
 
 const BASE_URL = "https://vibesmena.ru";
-const SERVER_INFO = { name: "vibesmena-mcp", version: "1.0.0" };
+const { name, version } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
+const SERVER_INFO = { name, version };
 const CACHE_TTL_MS = 10 * 60 * 1000;
 
 const cache = new Map();
 
+/** @param {string} url */
 async function fetchCached(url, expectJson = false) {
   const hit = cache.get(url);
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
   const res = await fetch(url, {
-    headers: { "User-Agent": "vibesmena-mcp/1.0 (+https://github.com/skarndb/vibesmena-mcp)" },
+    headers: { "User-Agent": `${SERVER_INFO.name}/${SERVER_INFO.version} (+https://github.com/skarndb/vibesmena-mcp)` },
     signal: AbortSignal.timeout(12_000),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${url}`);
@@ -34,7 +37,7 @@ const TOOLS = [
       properties: {
         query: {
           type: "string",
-          description: "Keyword in Russian or English (e.g. 'team', 'partner', 'ideas', 'hackathon', 'profile', 'AGENTS.md', 'Cursor', 'MVP', 'напарник', 'команда', 'идеи', 'rage'). Leave empty to list featured guides.",
+          description: "Keyword in Russian or English (e.g. 'team', 'partner', 'ideas', 'hackathon team', 'study buddy', 'profile', 'AGENTS.md', 'Cursor', 'MVP', 'напарник', 'команда', 'идеи', 'rage'). Leave empty to list featured guides.",
         },
         limit: {
           type: "integer",
@@ -108,8 +111,18 @@ const QUERY_ALIASES = [
   { match: ["tool", "tools", "cursor", "claude", "codex", "инструмент"], slugs: ["vibe-coding-instrumenty", "claude-code-vs-cursor-vs-codex", "agents-md"], terms: ["cursor", "claude", "codex"] },
 ];
 
+/** @param {string} text */
+function normalize(text) {
+  return text.toLowerCase().replace(/ё/g, "е").trim();
+}
+
+/**
+ * @param {{slug: string, title?: string, description?: string, topics?: string}[]} guides
+ * @param {string} rawQuery
+ * @param {number} limit
+ */
 function searchGuides(guides, rawQuery, limit) {
-  const q = String(rawQuery || "").trim().toLowerCase();
+  const q = normalize(rawQuery);
   if (!q) return guides.slice(0, limit);
 
   const tokens = q.split(/[\s,.;:!?/\\()\[\]{}"'«»]+/).filter((t) => t.length >= 2);
@@ -125,8 +138,14 @@ function searchGuides(guides, rawQuery, limit) {
   return guides
     .map((g, idx) => {
       const slug = String(g.slug || "").toLowerCase();
-      const hay = `${g.title || ""} ${g.description || ""} ${slug}`.toLowerCase();
+      const hay = normalize(`${g.title || ""} ${g.description || ""} ${slug}`);
+      // Prefer a complete match in the guide directory over a broad alias such as "team".
+      // A single topic word in an unrelated phrase (e.g. "machine learning") is insufficient.
+      const topics = new Set(normalize(String(g.topics || "")).split(/\s+/));
       let score = 0;
+      if (tokens.some(t => topics.has(t)) && tokens.every(t => topics.has(t) || hay.includes(t))) {
+        score += 15;
+      }
       if (hay.includes(q)) score += 10;
       for (const tok of tokens) {
         if (hay.includes(tok)) score += 3;
@@ -144,6 +163,10 @@ function searchGuides(guides, rawQuery, limit) {
     .map((item) => item.g);
 }
 
+/**
+ * @param {string | undefined} name
+ * @param {{query?: string, limit?: number, slug?: string}} args
+ */
 async function handleToolCall(name, args = {}) {
   if (name === "search_vibesmena_guides") {
     const q = String(args.query || "").trim().toLowerCase();
@@ -192,6 +215,9 @@ async function handleToolCall(name, args = {}) {
               website_ru: "https://vibesmena.ru/?ref=gh_mcp",
               website_en: "https://vibesmena.ru/en/?ref=gh_mcp",
               team_guide_url: "https://vibesmena.ru/guides/naparnik/?ref=gh_mcp",
+              hackathon_url: "https://vibesmena.ru/guides/komanda-na-hakaton/?ref=gh_mcp",
+              study_url: "https://vibesmena.ru/guides/naparnik-dlya-obucheniya/?ref=gh_mcp",
+              templates_pdf_url: "https://vibesmena.ru/guides/naparnik/komanda-dlya-pet-proekta.pdf",
               ideas_url: "https://vibesmena.ru/guides/idei-pet-proektov-s-ii/?ref=gh_mcp",
               profile_examples_url: "https://vibesmena.ru/guides/anketa-vajbkodera-primery/?ref=gh_mcp",
               price: "free",
@@ -213,6 +239,7 @@ async function handleToolCall(name, args = {}) {
   throw new Error(`Unknown tool: ${name}`);
 }
 
+/** @param {string | undefined} uri */
 async function handleResourceRead(uri) {
   if (uri === "vibesmena://llms.txt") {
     const text = await fetchCached(`${BASE_URL}/llms.txt`, false);
@@ -225,10 +252,15 @@ async function handleResourceRead(uri) {
   throw new Error(`Unknown resource URI: ${uri}`);
 }
 
+/** @param {object} msg */
 function send(msg) {
   process.stdout.write(JSON.stringify(msg) + "\n");
 }
 
+/**
+ * @param {{id?: string | number | null, method: string,
+ *   params?: {protocolVersion?: string, name?: string, arguments?: {query?: string, limit?: number, slug?: string}, uri?: string}}} msg
+ */
 async function handleMessage(msg) {
   if (!msg || typeof msg !== "object") return;
   const { id, method, params } = msg;
@@ -274,7 +306,7 @@ async function handleMessage(msg) {
     return send({
       jsonrpc: "2.0",
       id,
-      error: { code: -32603, message: String(err?.message || err) },
+      error: { code: -32603, message: err instanceof Error ? err.message : String(err) },
     });
   }
 }
