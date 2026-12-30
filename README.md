@@ -3,6 +3,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js >= 18](https://img.shields.io/badge/Node.js-%3E%3D18-339933)](package.json)
 [![Website](https://img.shields.io/badge/Vibesmena-vibesmena.ru-5420bf)](https://vibesmena.ru/en/?ref=gh_mcp)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-skarndb-vibesmena-mcp-c9a81ab0/badge.svg)](https://www.tensorblock.co/mcp/servers/github-skarndb-vibesmena-mcp-c9a81ab0)
+
 
 This read-only **Model Context Protocol (MCP)** server lets you search [Vibesmena](https://vibesmena.ru/en/?ref=gh_mcp) from Claude Code, Cursor, OpenAI Codex or Claude Desktop. Read any of 38 Russian guides in Markdown, check community stats or find out how `@VibechangeBot` matches people.
 
