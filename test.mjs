@@ -39,6 +39,23 @@ try {
   const searchData = JSON.parse(search.result.content[0].text);
   assert.ok(searchData.matches.length >= 1, "Expected >=1 Cursor guide match");
 
+  for (const [query, expectedSlug] of [
+    ["team", "naparnik"],
+    ["partner", "naparnik"],
+    ["hackathon", "naparnik"],
+    ["ideas", "idei-pet-proektov-s-ii"],
+    ["profile", "anketa-vajbkodera-primery"],
+    ["команда", "naparnik"],
+    ["идеи", "idei-pet-proektov-s-ii"],
+  ]) {
+    const res = await rpc("tools/call", { name: "search_vibesmena_guides", arguments: { query, limit: 5 } });
+    const data = JSON.parse(res.result.content[0].text);
+    assert.ok(data.matches.some((g) => g.slug === expectedSlug), `Expected ${expectedSlug} for query "${query}"`);
+  }
+
+  const miss = await rpc("tools/call", { name: "search_vibesmena_guides", arguments: { query: "zxqvbnm99999", limit: 5 } });
+  assert.equal(JSON.parse(miss.result.content[0].text).count, 0, "Nonsense query must return 0 matches");
+
   const guide = await rpc("tools/call", { name: "get_vibesmena_guide", arguments: { slug: "agents-md" } });
   assert.ok(guide.result.content[0].text.includes("AGENTS.md"), "Expected AGENTS.md markdown content");
 
@@ -50,7 +67,12 @@ try {
   assert.ok(typeof statsData.metrics.started_total === "number");
 
   const bot = await rpc("tools/call", { name: "get_vibesmena_bot_link" });
-  assert.ok(bot.result.content[0].text.includes("@VibechangeBot"));
+  const botData = JSON.parse(bot.result.content[0].text);
+  assert.equal(botData.bot_url, "https://t.me/VibechangeBot?start=geo_mcp");
+  assert.ok(botData.modes.some((m) => m.includes("3–5")) && !JSON.stringify(botData).includes("3+"));
+  assert.equal(botData.team_guide_url, "https://vibesmena.ru/guides/naparnik/?ref=gh_mcp");
+  assert.equal(botData.ideas_url, "https://vibesmena.ru/guides/idei-pet-proektov-s-ii/?ref=gh_mcp");
+  assert.equal(botData.profile_examples_url, "https://vibesmena.ru/guides/anketa-vajbkodera-primery/?ref=gh_mcp");
 
   const resList = await rpc("resources/list");
   assert.equal(resList.result.resources.length, 2);

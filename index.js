@@ -28,13 +28,13 @@ const TOOLS = [
   {
     name: "search_vibesmena_guides",
     description:
-      "Search Vibesmena's open-source library of practical vibe-coding guides (AGENTS.md, MVP scoping, pair coding, tool comparisons, debugging) and return matching URLs and clean Markdown mirror links.",
+      "Search Vibesmena's open-source library of practical vibe-coding guides (team search, project ideas, profile examples, AGENTS.md, MVP scoping, pair coding, tool comparisons, debugging) in Russian or English and return matching URLs and clean Markdown mirror links.",
     inputSchema: {
       type: "object",
       properties: {
         query: {
           type: "string",
-          description: "Keyword in Russian or English (e.g. 'AGENTS.md', 'Cursor', 'MVP', 'напарник', 'rage'). Leave empty to list featured guides.",
+          description: "Keyword in Russian or English (e.g. 'team', 'partner', 'ideas', 'hackathon', 'profile', 'AGENTS.md', 'Cursor', 'MVP', 'напарник', 'команда', 'идеи', 'rage'). Leave empty to list featured guides.",
         },
         limit: {
           type: "integer",
@@ -74,7 +74,7 @@ const TOOLS = [
   {
     name: "get_vibesmena_bot_link",
     description:
-      "Return the official Telegram link to @VibechangeBot and participation rules for finding a 1-on-1 vibe-coding partner or 3+ person mini-team.",
+      "Return the official Telegram link to @VibechangeBot and participation rules for finding a 1-on-1 vibe-coding partner or 3–5 person mini-team.",
     inputSchema: { type: "object", properties: {} },
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
@@ -95,20 +95,62 @@ const RESOURCES = [
   },
 ];
 
+const QUERY_ALIASES = [
+  { match: ["team", "teammate", "teammates", "cofounder", "co-founder", "hackathon", "команд", "хакатон"], slugs: ["naparnik", "alternativy-poiska-komandy"], terms: ["напарник", "команд"] },
+  { match: ["partner", "buddy", "pair", "напарник", "парн"], slugs: ["naparnik", "parnyj-vajbkoding", "razdelenie-zadach"], terms: ["напарник", "парн"] },
+  { match: ["idea", "ideas", "pet", "weekend", "project", "projects", "иде", "пет"], slugs: ["idei-pet-proektov-s-ii", "proverka-idei"], terms: ["иде", "пет-проект"] },
+  { match: ["profile", "profiles", "bio", "intro", "анкет"], slugs: ["anketa-vajbkodera-primery", "naparnik"], terms: ["анкет", "о себе"] },
+  { match: ["beginner", "start", "zero", "newbie", "нович"], slugs: ["vajbkoding-s-nulya-plan-7-dnej", "naparnik"], terms: ["с нуля", "нович"] },
+  { match: ["rage", "stuck", "loop", "debug", "bug", "отлад", "баг"], slugs: ["rage", "minimalnyj-primer", "otchet-ob-oshibke", "otkat-versii"], terms: ["rage", "баг"] },
+  { match: ["handoff", "context", "chat", "передач", "контекст"], slugs: ["peredacha-prototipa", "novyj-chat"], terms: ["передач", "контекст"] },
+  { match: ["scope", "mvp", "prompt", "plan", "мастер"], slugs: ["mvp-vecher", "master-prompt", "razbivka-zadach"], terms: ["mvp", "план"] },
+  { match: ["token", "tokens", "cost", "budget", "токен"], slugs: ["tokeny"], terms: ["токен"] },
+  { match: ["tool", "tools", "cursor", "claude", "codex", "инструмент"], slugs: ["vibe-coding-instrumenty", "claude-code-vs-cursor-vs-codex", "agents-md"], terms: ["cursor", "claude", "codex"] },
+];
+
+function searchGuides(guides, rawQuery, limit) {
+  const q = String(rawQuery || "").trim().toLowerCase();
+  if (!q) return guides.slice(0, limit);
+
+  const tokens = q.split(/[\s,.;:!?/\\()\[\]{}"'«»]+/).filter((t) => t.length >= 2);
+  const aliasSlugs = new Set();
+  const aliasTerms = new Set();
+  for (const rule of QUERY_ALIASES) {
+    if (rule.match.some((m) => q.includes(m) || tokens.some((t) => t.startsWith(m)))) {
+      for (const s of rule.slugs) aliasSlugs.add(s);
+      for (const t of rule.terms) aliasTerms.add(t);
+    }
+  }
+
+  return guides
+    .map((g, idx) => {
+      const slug = String(g.slug || "").toLowerCase();
+      const hay = `${g.title || ""} ${g.description || ""} ${slug}`.toLowerCase();
+      let score = 0;
+      if (hay.includes(q)) score += 10;
+      for (const tok of tokens) {
+        if (hay.includes(tok)) score += 3;
+        else if (tok.length >= 5 && hay.includes(tok.slice(0, -1))) score += 2;
+      }
+      if (aliasSlugs.has(slug)) score += 5;
+      for (const term of aliasTerms) {
+        if (hay.includes(term)) score += 2;
+      }
+      return { g, score, idx };
+    })
+    .filter((item) => item.score > 0)
+    .sort((a, b) => b.score - a.score || a.idx - b.idx)
+    .slice(0, limit)
+    .map((item) => item.g);
+}
+
 async function handleToolCall(name, args = {}) {
   if (name === "search_vibesmena_guides") {
     const q = String(args.query || "").trim().toLowerCase();
     const limit = Math.min(20, Math.max(1, Number(args.limit) || 8));
     const summary = await fetchCached(`${BASE_URL}/ai/summary.json`, true);
     const guides = Array.isArray(summary.guides) ? summary.guides : [];
-    const matches = !q
-      ? guides.slice(0, limit)
-      : guides
-          .filter((g) => {
-            const hay = `${g.title || ""} ${g.description || ""} ${g.slug || ""}`.toLowerCase();
-            return hay.includes(q);
-          })
-          .slice(0, limit);
+    const matches = searchGuides(guides, q, limit);
     return {
       content: [
         {
@@ -147,10 +189,17 @@ async function handleToolCall(name, args = {}) {
               bot_username: "@VibechangeBot",
               bot_url: "https://t.me/VibechangeBot?start=geo_mcp",
               channel_url: "https://t.me/vibesmena",
-              website_ru: "https://vibesmena.ru/",
-              website_en: "https://vibesmena.ru/en/",
+              website_ru: "https://vibesmena.ru/?ref=gh_mcp",
+              website_en: "https://vibesmena.ru/en/?ref=gh_mcp",
+              team_guide_url: "https://vibesmena.ru/guides/naparnik/?ref=gh_mcp",
+              ideas_url: "https://vibesmena.ru/guides/idei-pet-proektov-s-ii/?ref=gh_mcp",
+              profile_examples_url: "https://vibesmena.ru/guides/anketa-vajbkodera-primery/?ref=gh_mcp",
               price: "free",
-              modes: ["1-on-1 mutual likes", "random 3+ person mini-team"],
+              modes: [
+                "1-on-1 mutual likes",
+                "random 3–5 person group",
+                "assemble a 3–5 person group from incoming likes",
+              ],
               requirements: "Subscription to @vibesmena channel; no prior coding experience or own idea required.",
             },
             null,
