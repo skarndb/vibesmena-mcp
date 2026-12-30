@@ -1,6 +1,6 @@
 {
   "name": "vibesmena-mcp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Zero-dependency read-only MCP server for Vibesmena's open-source vibe-coding guides, live community stats, and @VibechangeBot partner matching info.",
   "type": "module",
   "main": "index.js",
